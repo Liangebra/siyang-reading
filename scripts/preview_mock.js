@@ -1,29 +1,159 @@
-/* Offline preview only. Never used by the live server. */
-(()=>{
-const host=document.body.dataset.host==="yes";
-const s={host,joined:!host,name:host?"":"读者",stage:1,round:1,drawing:true,exchange:"closed",role:null,submitted:false,ownThought:null,received:null,deadline:Math.floor(Date.now()/1000)+25*60,serverTime:0,members:[{name:"读者",role:null},{name:"王艺博",role:1},{name:"梁敬皓",role:2}],thoughtCount:0};
-const durations=[8,25,25,5,22,5,0],realFetch=window.fetch.bind(window);
-function stage(n){s.stage=n;s.deadline=Math.floor(Date.now()/1000)+durations[n]*60;s.drawing=n<=2;s.exchange=n===4?"open":"closed";s.received=null;s.role=null}
-function response(x,status=200){return Promise.resolve(new Response(JSON.stringify(x),{status,headers:{"Content-Type":"application/json"}}))}
-window.fetch=(url,options={})=>{
- if(typeof url!=="string"||!url.startsWith("/api/"))return realFetch(url,options);
- let path=url.slice(5),p={};try{p=JSON.parse(options.body||"{}")}catch{}
- s.serverTime=Math.floor(Date.now()/1000);
- if(path==="state")return response(s);
- if(path==="join"){s.joined=true;s.name=p.name||"读者"}
- else if(path==="login")s.host=true;
- else if(path==="draw"){if(s.role===null)s.role=Math.floor(Math.random()*5);s.members[0].role=s.role;return response({role:s.role})}
- else if(path==="thought"){s.submitted=true;s.ownThought=p.body;s.thoughtCount=3}
- else if(path==="control"){switch(p.action){case "stage":stage(p.stage);break;case "drawing":s.drawing=!s.drawing;break;case "new_round":s.round++;s.role=null;s.members[0].role=null;s.drawing=true;break;case "open_exchange":s.exchange="open";s.thoughtCount=3;break;case "distribute":s.exchange="distributed";break;case "reset":stage(0);s.round=1;s.thoughtCount=0;break}}
- return response({ok:true});
-};
-let bar=document.createElement("details");bar.id="preview-tools";bar.style.cssText="position:fixed;top:8px;right:8px;z-index:15;max-width:calc(100% - 16px);font:12px/1.5 system-ui,sans-serif;background:#fffdf5;color:#282722;border:1px solid #b7b2a4;padding:5px 9px";let summary=document.createElement("summary");summary.textContent="演示模式";bar.append(summary);
-let row=document.createElement("div");row.style.cssText="display:flex;flex-wrap:wrap;gap:5px;max-width:260px;padding:7px 0";function add(label,fn){let b=document.createElement("button");b.textContent=label;b.style.cssText="font:12px system-ui;padding:5px 8px;min-height:34px;border:1px solid #bbb;background:white;color:#222";b.onclick=()=>{fn();bar.open=false};row.append(b)}
-add("入场",()=>{if(host)s.host=false;else s.joined=false});
-add("现场抽卡",()=>{s.host=host;s.joined=!host;stage(1)});
-add("已抽取",()=>{s.host=host;s.joined=!host;stage(2);s.role=3});
-add("匿名投稿",()=>{s.host=host;s.joined=!host;stage(4)});
-add("收到思想",()=>{s.host=host;s.joined=!host;stage(4);s.exchange="distributed";s.received="等待不一定意味着停滞。也许我们正是在等待中学会理解自由。"});
-add("落幕",()=>{s.host=host;s.joined=!host;stage(6)});
-let link=document.createElement("a");link.href=host?"index.html":"host.html";link.textContent=host?"切换成员端 ↗":"切换主持端 ↗";link.style.cssText="display:block;padding:5px 0";bar.append(row,link);document.body.append(bar);
+// Only included by the Pages export. This tab is an isolated simulated room.
+(() => {
+  const host = document.body.dataset.host === "yes";
+  const minutes = [8, 25, 25, 5, 22, 5, 0];
+  const now = () => Math.floor(Date.now() / 1000);
+  const key =
+    "theatre:preview:3:" + host + location.pathname.replace(/[^/]*$/, "");
+  function fresh() {
+    return {
+      host,
+      joined: false,
+      name: "读者",
+      stage: 0,
+      round: 1,
+      drawing: false,
+      exchange: "closed",
+      role: null,
+      submitted: false,
+      ownThought: null,
+      received: null,
+      revision: 0,
+      generation: 0,
+      members: [
+        { name: "读者甲", role: null },
+        { name: "读者乙", role: null },
+      ],
+      thoughtCount: 0,
+      deadline: 0,
+    };
+  }
+  let s = fresh();
+  try {
+    s = JSON.parse(sessionStorage.getItem(key)) || s;
+  } catch {}
+  function save() {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(s));
+    } catch {}
+  }
+  function stage(n) {
+    s.stage = n;
+    s.deadline = now() + minutes[n] * 60;
+    s.drawing = false;
+    if (n !== 4 && s.exchange !== "distributed") s.exchange = "closed";
+  }
+  function draw() {
+    if (s.role === null) {
+      const available = [0, 1, 2, 3, 4].filter(
+        (i) => !s.members.some((m) => m.role === i) && i !== s.last,
+      );
+      s.role = available[Math.floor(Math.random() * available.length)];
+      s.members[0].role = s.role;
+    }
+  }
+  function open() {
+    s.exchange = "open";
+    s.thoughtCount = host ? 2 : s.submitted ? 3 : 2;
+  }
+  function receive() {
+    s.exchange = "distributed";
+    if (s.submitted)
+      s.received =
+        s.ownThought === "等一个人，也是在给明天留一个位置。"
+          ? "如果于连可以重来，他还会走上那架梯子吗？"
+          : "等一个人，也是在给明天留一个位置。";
+  }
+  window.preview = {
+    scene(n) {
+      let g = s.generation + 1;
+      s = fresh();
+      s.generation = g;
+      if (n === "entry") s.host = false;
+      else {
+        s.joined = !host;
+        if (!host) s.members.unshift({ name: s.name, role: null });
+        stage(
+          { deck: 1, role: 2, pause: 3, write: 4, read: 4, after: 5, end: 6 }[
+            n
+          ] || 0,
+        );
+        if (n === "deck" || n === "role") {
+          s.drawing = true;
+          if (!host && n === "role") draw();
+        }
+        if (s.stage === 4) {
+          open();
+          if (n === "read") {
+            s.submitted = !host;
+            receive();
+          }
+        }
+      }
+      save();
+    },
+    async api(path, p = {}) {
+      if (path === "state")
+        return JSON.parse(JSON.stringify({ ...s, serverTime: now() }));
+      if (path === "join") {
+        if (s.stage === 6) throw Error("活动已结束");
+        s.joined = true;
+        s.name = p.name || "读者";
+        s.members.unshift({ name: s.name, role: null });
+        stage(1);
+        s.drawing = true;
+      }
+      if (path === "login") s.host = true;
+      if (path === "draw") {
+        if (
+          !s.joined ||
+          !s.drawing ||
+          s.round !== p.round ||
+          s.generation !== p.generation
+        )
+          throw Error("本轮未开放");
+        draw();
+      }
+      if (path === "thought") {
+        if (!s.joined || s.exchange !== "open" || !p.body.trim())
+          throw Error("无法投稿");
+        s.ownThought = p.body.trim();
+        s.submitted = true;
+        s.thoughtCount = 3;
+      }
+      if (path === "control") {
+        if (!s.host || s.revision !== p.revision) throw Error("请刷新主持台");
+        switch (p.action) {
+          case "stage":
+            stage(p.stage);
+            break;
+          case "drawing":
+            s.drawing = !s.drawing;
+            break;
+          case "new_round":
+            s.round++;
+            s.last = s.role;
+            s.role = null;
+            s.members.forEach((m) => (m.role = null));
+            s.drawing = true;
+            break;
+          case "open_exchange":
+            open();
+            break;
+          case "distribute":
+            if (s.thoughtCount < 2) throw Error("至少需要两位成员投稿");
+            receive();
+            break;
+          case "reset":
+            s = { ...fresh(), generation: s.generation + 1, members: [] };
+            break;
+        }
+        s.revision++;
+        if (s.drawing)
+          s.members.forEach((m, i) => (m.role = (i + s.round) % 5));
+      }
+      save();
+      return { ok: true };
+    },
+  };
 })();

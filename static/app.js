@@ -1,123 +1,909 @@
 "use strict";
-const $=id=>document.getElementById(id), isHost=document.body.dataset.host==="yes";
-const roles=[
-["提问者","以问题打开帷幕","找出一个值得继续追问的问题。","听见分享中让你疑惑、惊讶或尚未解释的地方。","如果戈多始终没有出现，等待本身发生了什么变化？"],
-["质疑者","从另一侧观看","提出反例、补充条件或另一种解释。","留意一个可以商榷的判断，寻找其成立的条件。","于连的选择是否只能被理解为追求阶层上升？"],
-["联想者","让作品走出舞台","联系其他作品、学科或生活经验。","寻找作品中的情境与你熟悉的事物之间的联系。","等待是否也出现在我们面对未来的不确定性时？"],
-["阐释者","重新理解所见","用自己的语言重新解释分享中的一个观点。","尝试提炼你所理解的核心思想，再换一种表达。","我把等待理解为一种行动方式，而不仅是行动的缺失。"],
-["记录者","为对话留下痕迹","归纳本轮值得保留的观点、分歧和问题。","留意交流中发生转变的理解，以及尚未达成共识的问题。","我们刚才对自由有两种不同的理解，它们的分歧在哪里？"]
+const roles = [
+  [
+    "提问者",
+    "以问题打开帷幕",
+    "找出一个值得继续追问的问题。",
+    "听见分享中让你疑惑、惊讶或尚未解释的地方。",
+    "如果戈多始终没有出现，等待本身发生了什么变化？",
+  ],
+  [
+    "质疑者",
+    "从另一侧观看",
+    "提出反例、补充条件或另一种解释。",
+    "留意一个可以商榷的判断，寻找其成立的条件。",
+    "于连的选择是否只能被理解为追求阶层上升？",
+  ],
+  [
+    "联想者",
+    "让作品走出舞台",
+    "联系其他作品、学科或生活经验。",
+    "寻找作品中的情境与你熟悉的事物之间的联系。",
+    "等待是否也出现在我们面对未来的不确定性时？",
+  ],
+  [
+    "阐释者",
+    "重新理解所见",
+    "用自己的语言重新解释分享中的一个观点。",
+    "尝试提炼你所理解的核心思想，再换一种表达。",
+    "我把等待理解为一种行动方式，而不仅是行动的缺失。",
+  ],
+  [
+    "记录者",
+    "为对话留下痕迹",
+    "归纳本轮值得保留的观点、分歧和问题。",
+    "留意交流中发生转变的理解，以及尚未达成共识的问题。",
+    "我们刚才对自由有两种不同的理解，它们的分歧在哪里？",
+  ],
 ];
-const books=[
-{title:"等待戈多",author:"塞缪尔·贝克特",speaker:"梁敬皓",art:"godot",act:"第一幕 · 14:08—14:33",body:"两个等待者在荒凉的道路旁等待始终未出现的戈多。重复的对话、悬而未决的行动与空旷的舞台，让人重新思考时间、希望与意义。",question:"当等待并没有带来所期待的结果，它本身是否仍有意义？"},
-{title:"红与黑",author:"司汤达",speaker:"王艺博",art:"red-black",act:"第二幕 · 14:33—14:58",body:"于连·索雷尔在个人抱负与社会秩序之间不断寻找自己的位置。作品以细密的心理刻画揭示欲望、阶层、爱情与自我之间的张力。",question:"当一个人努力改变自己的处境，他是在成为自己，还是在扮演一个角色？"}
+const books = [
+  {
+    title: "等待戈多",
+    author: "塞缪尔·贝克特",
+    speaker: "梁敬皓",
+    art: "godot",
+    act: "第一幕 · 14:08—14:33",
+    body: "两个等待者在荒凉的道路旁等待始终未出现的戈多。重复的对话、悬而未决的行动与空旷的舞台，让人重新思考时间、希望与意义。",
+    question: "当等待并没有带来所期待的结果，它本身是否仍有意义？",
+  },
+  {
+    title: "红与黑",
+    author: "司汤达",
+    speaker: "王艺博",
+    art: "red-black",
+    act: "第二幕 · 14:33—14:58",
+    body: "于连·索雷尔在个人抱负与社会秩序之间不断寻找自己的位置。作品以细密的心理刻画揭示欲望、阶层、爱情与自我之间的张力。",
+    question:
+      "当一个人努力改变自己的处境，他是在成为自己，还是在扮演一个角色？",
+  },
 ];
-const stages=["序幕","第一幕 · 等待戈多","第二幕 · 红与黑","幕间","帷幕之间","余韵","落幕"];
-const times=["14:00—14:08","14:08—14:33","14:33—14:58","14:58—15:03","15:03—15:25","15:25—15:30"];
-const prompts=["等待是否也是一种行动？","我们是在选择自己的生活，还是在扮演别人期待的角色？","人能否在无法掌控的处境中决定自身生活的意义？"];
-let latest=null, signature="", busy=false, fetching=false, activeView="live", selectedRole=0, draft="", clockBase=0, serverBase=0, lastStage=null, failed=false, lastRevealed=null, draftInitialized=false;
-function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
-function art(name,alt){let i=el("img");i.src="/art/"+name;i.alt=alt;i.width=420;i.height=600;i.decoding="async";return i}
-function button(label,fn,cls="primary",disabled=false){const b=el("button",label,cls);b.type="button";b.disabled=disabled;b.addEventListener("click",fn);return b}
-function heading(text,sub){const d=el("div");d.append(el("h3",text));if(sub)d.append(el("p",sub,"muted"));return d}
-function msg(s){$("notice").textContent=s}
-async function api(path,data){
-  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),9000);
-  try{const r=await fetch("/api/"+path,{method:data===undefined?"GET":"POST",headers:data===undefined?{}:{"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store",signal:ctl.signal});let x=await r.json();if(!r.ok)throw Error(x.error||"请求未完成");return x}finally{clearTimeout(t)}
+const stages = [
+  "序幕",
+  "第一幕 · 等待戈多",
+  "第二幕 · 红与黑",
+  "幕间",
+  "帷幕之间",
+  "余韵",
+  "落幕",
+];
+const times = [
+  "14:00—14:08",
+  "14:08—14:33",
+  "14:33—14:58",
+  "14:58—15:03",
+  "15:03—15:25",
+  "15:25—15:30",
+];
+const prompts = [
+  "等待是否也是一种行动？",
+  "我们是在选择自己的生活，还是在扮演别人期待的角色？",
+  "人能否在无法掌控的处境中决定自身生活的意义？",
+];
+const $ = (id) => document.getElementById(id),
+  page = $("page"),
+  host = document.body.dataset.host === "yes",
+  demo = window.preview;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const local = host ? "主持台" : "现场",
+  minutes = [8, 25, 25, 5, 22, 5, 0];
+const accents = ["#ae2c1c", "#183590", "#075643", "#694c81", "#21336b"],
+  stocks = ["#f9e4c6", "#ffcc36", "#f7b49a", "#f5c3ac", "#ffc2ba"];
+const safe = (x) =>
+  String(x ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const art = (file, alt) =>
+  `<img width="${file === "godot" ? 615 : file === "red-black" ? 620 : 350}" height="${file === "godot" ? 888 : file === "red-black" ? 887 : 484}" draggable="false" src="./static/art/${file}.webp" alt="${alt}">`;
+const arrow = '<span class="arrow" aria-hidden="true"></span>';
+const btn = (label, to, cls = "link", attr = "") =>
+  `<button class="${cls}" data-to="${to}" ${attr}>${label}</button>`;
+const fold = (label, body, id) =>
+  `<details id="${id}"><summary>${label}</summary>${body}</details>`;
+let s = null,
+  busy = false,
+  pendingRead = false,
+  version = 0,
+  syncTime = 0,
+  toastTimer,
+  draft = "",
+  draftKey = "",
+  revisionKey = "",
+  originBox,
+  active,
+  ticker,
+  edited = false;
+const admitted = () => !!s && (host ? s.host : s.joined);
+function msg(t) {
+  clearTimeout(toastTimer);
+  $("notice").textContent = t;
+  toastTimer = setTimeout(() => ($("notice").textContent = ""), 4300);
 }
-function setBusy(v){busy=v;document.body.classList.toggle("pending",v);$("join").querySelector("button").disabled=v}
-async function run(path,data){
-  if(busy)return;setBusy(true);
-  try{await api(path,data);if(path==="thought")draftInitialized=true;msg("");signature="";await refresh(true)}
-  catch(e){msg(e.name==="AbortError"?"连接超时，请重试。":e.message)}
-  finally{setBusy(false)}
+function route() {
+  let key = location.hash.slice(1);
+  return /^(menu|demo|form|live|book[01]|read[01]|role[0-4]|tip[0-4]|guide)$/.test(
+    key,
+  )
+    ? key
+    : "live";
 }
-function control(action,extra={}){run("control",{action,...extra})}
-$("join").addEventListener("submit",e=>{e.preventDefault();run(isHost?"login":"join",isHost?{password:$("password").value}:{name:$("name").value,code:$("code").value})});
-function showView(view,scroll=true){
-  activeView=view;document.body.dataset.view=view;$("return-live").hidden=view==="live";document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+view);
-  document.querySelectorAll("[data-view]").forEach(b=>{if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  $("hero").classList.toggle("compact",view!=="live"||Boolean(latest&&(isHost?latest.host:latest.joined)));
-  if(scroll)window.scrollTo({top:0,behavior:"auto"});
+function go(key, replace = false) {
+  if (key === route() && key !== "live") return;
+  const swap =
+    /^(role|book)/.test(key) && key.slice(0, -1) === route().slice(0, -1);
+  history[replace || swap ? "replaceState" : "pushState"](
+    { inside: replace || swap ? !!history.state?.inside : true },
+    "",
+    "#" + key,
+  );
+  paint("page");
 }
-const navDialog=$("navigation-dialog");
-function openNav(){if(typeof navDialog.showModal==="function"){if(!navDialog.open)navDialog.showModal()}else navDialog.setAttribute("open","");document.body.classList.add("modal-open")}
-function closeNav(){if(typeof navDialog.close==="function"&&navDialog.open)navDialog.close();else navDialog.removeAttribute("open");document.body.classList.remove("modal-open")}
-$("open-nav").addEventListener("click",openNav);$("close-nav").addEventListener("click",closeNav);navDialog.addEventListener("close",()=>document.body.classList.remove("modal-open"));navDialog.addEventListener("click",e=>{if(e.target===navDialog)closeNav()});
-$("return-live").addEventListener("click",()=>showView("live"));
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{closeNav();showView(b.dataset.view)}));
-function openDialog(content){const d=$("art-dialog");$("dialog-content").replaceChildren(content);if(typeof d.showModal==="function"){if(!d.open)d.showModal()}else d.setAttribute("open","");document.body.classList.add("modal-open")}
-function closeDialog(){const d=$("art-dialog");if(typeof d.close==="function"&&d.open)d.close();else d.removeAttribute("open");document.body.classList.remove("modal-open")}
-$("close-dialog").addEventListener("click",closeDialog);$("art-dialog").addEventListener("close",()=>document.body.classList.remove("modal-open"));
-$("art-dialog").addEventListener("click",e=>{if(e.target===$("art-dialog"))closeDialog()});
-function openBook(i){const b=books[i], d=el("div");d.append(art(b.art,b.title+"书封"),el("p",b.act,"eyebrow"),el("h2",b.title),el("p",b.author+" · "+b.speaker+"分享","muted"),el("p",b.body),el("p",b.question,"note"));openDialog(d)}
-document.querySelectorAll("[data-book]").forEach(b=>b.addEventListener("click",()=>openBook(Number(b.dataset.book))));
-function roleText(i){const r=roles[i],d=el("div");d.append(heading(r[0],r[1]),el("p",r[2]),el("h3","倾听时"),el("p",r[3]),el("h3","交流时"),el("p",r[4],"note"));return d}
-function openRole(i){const d=el("div");d.append(art("role-"+(i+1),roles[i][0]),roleText(i));openDialog(d)}
-function roleSelect(i){selectedRole=i;$("role-detail").replaceChildren(roleText(i));document.querySelectorAll("#role-gallery button").forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)))}
-roles.forEach((r,i)=>{const b=button("",()=>{roleSelect(i);openRole(i)},"");b.setAttribute("aria-label","查看"+r[0]);const img=art("role-"+(i+1),r[0]);img.loading="lazy";b.append(img,el("span",r[0]));$("role-gallery").append(b)});roleSelect(0);
-times.forEach((t,i)=>{let row=el("div",null,"agenda-row");row.dataset.stage=i;row.append(el("span",String(i+1).padStart(2,"0"),"act-number"),el("strong",stages[i]),el("span",t,"act-time"));$("agenda").append(row)});
-function progress(s){$("progress").replaceChildren(...stages.slice(0,6).map((_,i)=>el("span",null,i<s.stage?"past":i===s.stage?"current":"")));$("agenda").querySelectorAll(".agenda-row").forEach((r,i)=>r.classList.toggle("current",i===s.stage))}
-function details(title,content){let d=el("details",null,"guide"),t=el("summary",title);d.append(t,content);return d}
-function action(p,title,body){const d=el("div",null,"action-box");d.append(heading(title,body));p.append(d);return d}
-function renderHost(p,s){
-  let summary=el("div",null,"host-summary");
-  [[s.members.length,"已加入"],[s.members.filter(m=>m.role!==null).length,"已抽取"],[s.thoughtCount,"匿名投稿"]].forEach(([v,n])=>{let d=el("div");d.append(el("strong",String(v)),el("small",n));summary.append(d)});
-  p.append(summary,el("p","第 "+s.round+" 轮 · "+(s.drawing?"抽卡开放":"抽卡关闭"),"context-line"));
-  if(s.stage<=2){
-    let a=action(p,"身份抽取",null);
-    const row=el("div",null,"row");row.append(button(s.drawing?"关闭抽卡":"开放本轮抽卡",()=>control("drawing")),button("开始新一轮",()=>{if(confirm("开启下一轮身份抽取？"))control("new_round")},"secondary"));a.append(row);
-  }else if(s.stage===4){
-    let a=action(p,"思想交换",s.exchange==="distributed"?"思想卡已分配，请引导成员依次回应。":s.exchange==="open"?"正在接收匿名文字。":"开放投稿后，成员即可提交文字。");
-    let r=el("div",null,"row");r.append(button("开放匿名投稿",()=>control("open_exchange"),"primary",s.exchange!=="closed"),button("停止投稿并交换",()=>{if(confirm("结束投稿并分配思想卡？"))control("distribute")},"secondary",s.exchange!=="open"||s.thoughtCount<2));a.append(r);
+function back() {
+  if (history.state?.inside) history.back();
+  else go("live", true);
+}
+window.addEventListener("popstate", () => paint("page"));
+function mark(which) {
+  document.body.dataset.scene = which;
+}
+function hero() {
+  mark("cover");
+  return `<section class="poster" id="poster">
+ ${prints.poster(host)}
+ <div class="title"><h1>帷幕<br><span>之${host ? "后" : "间"}</span></h1>
+ <p>${host ? "主 持 人 入 口" : "思 扬 · 阅 读 剧 场"}</p></div>
+ <div class="admit"><div><b>12.19</b><p>周六　14:00<br>图书馆二楼</p></div>
+ ${btn((host ? "进入主持台" : "拉开帷幕") + arrow, "enter", "raise")}</div></section>`;
+}
+function form() {
+  mark("form");
+  return `<section class="entrance inset">${prints.eye(redInk)}
+ <h1>${host ? "帷幕之后" : "请入座"}</h1>
+ <form id="join">${demo ? "<p>本机演示</p>" : host ? '<label>主持人密码<input id="password" required type="password" autocomplete="current-password"></label>' : '<label>你的昵称<input id="name" maxlength="20" autocomplete="nickname" required></label><label>房间码<input id="code" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>'}
+ <button class="action">${host ? "登录主持台" : "入场"}${arrow}</button></form></section>`;
+}
+const redInk = "#df3920";
+function directory() {
+  mark("directory");
+  const links = [local, "两本书", "五种身份", "九十分钟"];
+  return `<nav class="index"><p>帷幕之间　／　目录</p>
+ ${["live", "book0", "role0", "guide"].map((r, i) => btn(links[i] + arrow, r, "leaf")).join("")}
+ <a href="${host ? "./" + (demo ? "index.html" : "") : "./host" + (demo ? ".html" : "")}">${host ? "成员入口" : "进入主持台"} ↗</a></nav>`;
+}
+function simulation() {
+  mark("form");
+  return `<section class="inset simulate"><h1>演示场景</h1><p>仅在本页模拟，可随时切换。</p>${Object.entries(
+    {
+      entry: "入场",
+      deck: "第一幕 · 抽卡",
+      ...(host ? {} : { role: "第二幕 · 已抽取" }),
+      pause: "幕间",
+      write: "匿名投稿",
+      read: "思想已交换",
+      after: "余韵",
+      end: "落幕",
+    },
+  )
+    .map(([k, v]) => btn(v + arrow, "scene-" + k, "option"))
+    .join("")}</section>`;
+}
+function liveTag() {
+  if (!admitted()) return "";
+  return `<div class="now"><span>${stages[s.stage]}</span><time id="timer"></time></div>`;
+}
+function book(i, full) {
+  const b = books[i];
+  mark(i ? "rouge" : "godot");
+  const img = art(b.art, b.title + " · 思扬读书会书影");
+  if (full)
+    return `<article class="reading inset">${btn(img, "back", "enlarge", 'aria-label="收起书影"')}
+ <p>${b.act}</p><h1>${b.title}</h1><p>${b.author}　／　${b.speaker} 分享</p>
+ <p class="prose">${b.body}</p><blockquote>${b.question}</blockquote>${btn("← 返回书目", "back")}</article>`;
+  return `<article class="book swipe b${i}" data-at="${i}" data-set="book">
+ <div class="bookTitle"><p>${b.act}</p><h1>${b.title}</h1><p>${b.author}</p></div>
+ <div class="picture">${btn(img, "read" + i, "coverArt", 'aria-label="展开' + b.title + '"')}<span>${b.speaker}　分享</span></div>
+ <p class="question">${i ? "于连渴望的，究竟是谁的目光？" : "如果明天他还不来呢？"}</p>
+ <div class="turn">${btn("展开书目 ↗", "read" + i)}${btn(i ? "← 等待戈多" : "红与黑 →", "book" + (1 - i))}</div></article>`;
+}
+function role(i, full = false, mine = false) {
+  const r = roles[i],
+    img = art("role-" + (i + 1), r[0] + "身份卡");
+  mark("portrait");
+  page.style.setProperty("--tone", accents[i]);
+  page.style.setProperty("--stock", stocks[i]);
+  if (full)
+    return `<article class="reading inset tip">${btn(img, "back", "enlarge", 'aria-label="收起身份卡"')}
+ <h1>${r[0]}</h1><h2>${r[1]}</h2><p class="prose">${r[2]}</p><h3>倾听时</h3><p class="prose">${r[3]}</p>
+ <h3>交流时</h3><blockquote>${r[4]}</blockquote>${btn("← 返回", "back")}</article>`;
+  return `<article class="portrait ${mine ? "mine" : "swipe"}" data-at="${i}" data-set="role">
+ ${mine ? liveTag() : `<div class="counter">身份图鉴 <b>${i + 1} <small>/ 5</small></b></div>`}
+ <div class="frame"><span>${mine ? "第" + s.round + "轮 · 我的身份" : r[1]}</span>${btn(img, "tip" + i, "portraitArt", 'aria-label="查看' + r[0] + '交流提示"')}</div>
+ <div class="caption"><h1>${r[0]}</h1><p>${r[2]}</p></div>
+ <div class="turn">${mine ? btn("身份图鉴", "role" + i) : btn("←", "role" + ((i + 4) % 5), "dir", 'aria-label="上一张"')}
+ ${btn("交流提示 ↗", "tip" + i)}
+ ${mine ? bookLink() : btn("→", "role" + ((i + 1) % 5), "dir", 'aria-label="下一张"')}</div>
+ ${mine ? "" : rules()}</article>`;
+}
+function rules() {
+  return fold(
+    "抽取与轮换",
+    "<p>每轮每人一个身份，五种身份均衡分配。先独立思考，再与邻座交流。主持人开启新一轮后，重新抽取。</p>",
+    "rules",
+  );
+}
+function bookLink() {
+  return btn(
+    s.stage === 1 || s.stage === 2 ? "本幕书目" : "书目",
+    "book" + (s.stage === 2 ? 1 : 0),
+  );
+}
+function programme() {
+  mark("programme");
+  const current = admitted() ? s.stage : -1;
+  const details = [
+    "介绍规则，抽取本轮身份。",
+    ...books.map(
+      (b) =>
+        b.speaker +
+        "分享 13 分钟，独立思考 2 分钟，同伴交流 3 分钟，身份行动 5 分钟，分享者回应 2 分钟。",
+    ),
+    "短暂休息，记下两本书之间的联系。",
+    "匿名写下一段文字。交换后，读一位成员的想法，再一起讨论。",
+    "记录者归纳分歧与共识，自愿合影。",
+    "活动结束。",
+  ];
+  return `<section class="programme inset"><h1>90<sup>′</sup></h1><div class="date">12 月 19 日<br>14:00 — 15:30</div>
+ ${stages.map((n, i) => `<details id="act${i}" class="event ${i === current ? "current" : ""}"><summary><time>${times[i]?.slice(0, 5) || "15:30"}</time><strong>${n}</strong><small>${current === i ? "当前" : current + 1 === i && current >= 0 ? "下幕" : ""}</small></summary><p>${details[i]}</p></details>`).join("")}
+ <p>点按幕名，查看安排</p></section>`;
+}
+let preloaded = false;
+function deck() {
+  if (!preloaded) {
+    preloaded = true;
+    for (let n = 1; n <= 5; n++) {
+      const i = new Image();
+      i.src = "./static/art/role-" + n + ".webp";
+    }
   }
-  if(s.stage<6){let next=button("进入下一幕 → "+stages[s.stage+1],()=>{if(confirm("进入「"+stages[s.stage+1]+"」？"))control("stage",{stage:s.stage+1})},"primary wide");p.append(next)}
-  let picker=el("div",null,"stage-picker");stages.forEach((name,i)=>picker.append(button((i===s.stage?"● ":"○ ")+name,()=>{if(i!==s.stage&&confirm("切换至「"+name+"」？"))control("stage",{stage:i})},i===s.stage?"active":"",i===s.stage)));
-  p.append(details("全部阶段 · 手动切换",picker));
-  let members=el("div");s.members.forEach(m=>{let row=el("div",null,"member");row.append(el("span",m.name),el("small",m.role===null?"尚未抽取":roles[m.role][0]));members.append(row)});if(!s.members.length)members.append(el("p","等待成员加入","muted"));p.append(details("成员与身份分配 · "+s.members.length+" 人",members));
-  const cleanup=el("div");cleanup.append(el("p","活动结束并确认无需保留投稿后再清空。","muted"),button("清空活动数据",()=>{if(prompt("清空全部活动数据，输入 RESET 确认")==="RESET")control("reset",{confirm:"RESET"})},"danger wide"));p.append(details("活动数据管理",cleanup));
+  mark("deck");
+  return `<section class="deal">${liveTag()}
+ <div class="inset"><p>${safe(s.name)}　／　第 ${s.round} 轮</p>
+ <h1>${s.drawing ? "抽一张，<br>换个角度" : "等候开场"}</h1></div>
+ ${
+   s.drawing
+     ? `<div class="fan">${prints.many(5, (i) => btn(prints.back(), "draw", "card-back", `style="--i:${i - 2}" aria-label="抽取第 ${i + 1} 张身份卡"`))}</div>
+ <div class="inset">${btn("点选卡牌，或按此抽取" + arrow, "draw", "drawButton")}</div>`
+     : prints.eye() + `<p class="inset">等待主持人开放本轮抽取</p>`
+ }
+ <div class="inset"> <div class="turn">${bookLink()}${btn("身份图鉴 ↗", "role0")}</div>${rules()}</div></section>`;
 }
-function renderReader(p,s){
-  p.append(el("p",s.name+" · 第 "+s.round+" 轮","context-line"));
-  if(s.stage<=2){
-    if(s.stage===1||s.stage===2){let b=books[s.stage-1];p.append(button("本幕书目 · "+b.title+" ↗",()=>openBook(s.stage-1),"text-button book-jump"))}
-    if(s.role!==null){
-      let r=roles[s.role],key=s.round+":"+s.role,d=el("div",null,"card-reveal"+(lastRevealed!==key?" fresh":"")),img=art("role-"+(s.role+1),r[0]);lastRevealed=key;img.addEventListener("click",()=>openRole(s.role));d.append(img,heading(r[0],r[1]),el("p",r[2]));p.append(d,button("展开我的身份与交流提示 →",()=>openRole(s.role),"secondary wide"));
-    }else if(s.drawing){
-      p.append(heading("选择一张卡",null));
-      let deck=el("div",null,"deck");
-      for(let i=0;i<5;i++){const b=button("",()=>{if(busy)return;deck.querySelectorAll("button").forEach(x=>x.disabled=true);b.classList.add("chosen");run("draw",{}).finally(()=>{if(deck.isConnected){deck.querySelectorAll("button").forEach(x=>x.disabled=false);b.classList.remove("chosen")}})},"card-back");b.setAttribute("aria-label","抽取第 "+(i+1)+" 张身份卡");b.append(el("span",String(i+1).padStart(2,"0")));deck.append(b)}p.append(deck);
-      let rules=el("div");rules.append(el("p","每轮仅获得一个身份，由系统均衡分配。请以本轮身份参与倾听、交流和发言。","muted"));p.append(details("抽取规则",rules));
-    }else{action(p,"帷幕尚未开启","等待主持人开放本轮身份抽取。你可以先浏览书目和身份图鉴。")}
-  }else if(s.stage===4){
-    if(s.exchange==="open"){
-      p.append(heading("留下一段文字",s.submitted?"已提交。你也可以修改自己的文字，直到交换开始。":"一个观点、一个疑问、一种联想，都可以进入对话。"));
-      if(!draftInitialized){draft=s.ownThought||"";draftInitialized=true}let t=el("textarea");t.maxLength=600;t.placeholder="在帷幕之间，写下你的想法……";t.id="thought";t.value=draft;t.setAttribute("aria-label","匿名思想");let count=el("p",draft.length+" / 600","muted");t.oninput=()=>{draft=t.value;count.textContent=draft.length+" / 600";send.disabled=!draft.trim()};let send=button(s.submitted?"更新匿名思想":"提交匿名思想 →",()=>run("thought",{body:t.value}),"primary wide",!draft.trim());p.append(t,count,send);
-    }else if(s.received){let card=el("article",null,"thought-card");card.append(el("span","BETWEEN THE CURTAINS / 思想交换","eyebrow"),el("p",s.received),el("span","一位读者留下的文字","eyebrow"));p.append(heading("一张思想卡",null),card);let response=el("div");response.append(el("p","你可以认同、追问、补充，也可以从另一侧观看。"));p.append(details("如何回应",response))}
-    else action(p,s.exchange==="distributed"?"思想交换已完成":"等待思想交换",s.exchange==="distributed"?"你仍然可以参与圆桌讨论。":"主持人开启后，即可匿名留下你的想法。");
-    let list=el("div");prompts.forEach(q=>list.append(el("p",q,"note")));p.append(details("圆桌讨论 · 三个思想线索",list));
-  }else if(s.stage===3){action(p,"幕间","休息一下，整理刚刚的想法。下一幕由主持人开启。")}
-  else if(s.stage===5){action(p,"余韵","我们带着各自的理解来到这里，也带着彼此留下的问题离开。")}
-  else action(p,"帷幕终会落下","阅读并未结束。");
+function exchange() {
+  const received = s.received,
+    writing = !received && s.exchange === "open" && (!s.submitted || edited);
+  mark(received ? "receive" : writing ? "writing" : "sent");
+  let body;
+  if (received)
+    body = `<article class="thought-card"><div class="quote">“</div><blockquote class="${received.length > 78 ? "long" : ""}">${safe(received)}</blockquote><p>—— 来自一位读者</p></article>${fold("如何回应", "<p>说说你想追问的地方，也可以从另一本书里找一个不同的答案。</p>", "answer")}`;
+  else if (writing)
+    body = `<form id="write">${prints.letter(true)}<h1>留一句话</h1>
+ <label for="thought">给一位还不知道名字的读者</label>
+ <textarea id="thought" placeholder="读到这里，我在想……" maxlength="600" rows="6">${safe(draft)}</textarea>
+ <p id="count">${draft.length} / 600</p><button class="action" ${draft.trim() ? "" : "disabled"}>${s.submitted ? "更新匿名思想" : "提交匿名思想"} ${arrow}</button></form>`;
+  else
+    body = `<div class="sent">${prints.letter(false)}<h1>${s.submitted ? "已寄出" : s.exchange === "distributed" ? "圆桌开始" : "静候来信"}</h1>
+ <p>${s.submitted ? "交换开始后，这里会收到另一位读者的话。" : s.exchange === "distributed" ? "一起听听大家留下了什么。" : "主持人开放投稿后，即可匿名写下想法。"}</p>
+ ${s.submitted && s.exchange === "open" ? btn("修改文字 ↗", "edit") : ""}</div>`;
+  return `<section class="exchange">${liveTag()}<div class="inset">${body}${fold("圆桌讨论 · 三个问题", prompts.map((q) => "<p>" + q + "</p>").join(""), "ideas")}</div></section>`;
 }
-function render(s){
-  const allowed=isHost?s.host:s.joined;document.body.dataset.stage=String(s.stage);document.body.dataset.exchange=s.exchange;document.body.dataset.role=s.role===null?"none":String(s.role);document.body.dataset.drawing=String(s.drawing);document.body.classList.toggle("admitted",allowed);if(!allowed){draft="";draftInitialized=false;lastRevealed=null}$("login").hidden=allowed;$("live").hidden=!allowed;
-  $("hero").classList.toggle("compact",activeView!=="live"||allowed);
-  if(!allowed)return;
-  $("act-label").textContent="ACT "+String(s.stage+1).padStart(2,"0")+" / 当前一幕";
-  $("stage").textContent=stages[s.stage];progress(s);
-  const p=$("panel");let open=Array.from(p.querySelectorAll("details")).filter(d=>d.open).map(d=>d.querySelector("summary").textContent);
-  let previous=p.querySelector("#thought"), focused=previous&&document.activeElement===previous, selection=focused?[previous.selectionStart,previous.selectionEnd]:null;
-  p.replaceChildren();if(isHost)renderHost(p,s);else renderReader(p,s);
-  p.querySelectorAll("details").forEach(d=>{if(open.includes(d.querySelector("summary").textContent))d.open=true});
-  if(focused&&$("thought")){$("thought").focus({preventScroll:true});$("thought").setSelectionRange(...selection)}
-  if(lastStage!==null&&lastStage!==s.stage&&activeView!=="live")msg("现场已进入「"+stages[s.stage]+"」，可返回现场查看。");
-  lastStage=s.stage;
+function interval() {
+  mark("rest" + s.stage);
+  return `<section class="interlude">${liveTag()}<div class="inset"><h1>${["幕间", "余韵", "落幕"][[3, 5, 6].indexOf(s.stage)]}</h1><p>${s.stage === 3 ? "休息五分钟，想一想这两本书在哪里相遇。" : s.stage === 5 ? "给今天的谈话，留一个还没有答案的问题。" : "帷幕落下，阅读还在继续。"}</p></div>
+ ${prints.rest(s.stage)}<div class="turn">${bookLink()}${btn("查看议程 →", "guide")}</div></section>`;
 }
-function tick(){if(!latest)return;let t=$("timer");if(!latest.deadline||latest.stage===6){t.textContent="";return}let left=Math.max(0,Math.ceil(latest.deadline-serverBase-(performance.now()-clockBase)/1000));t.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0")}
-async function refresh(force=false){
-  if(fetching){if(force)setTimeout(()=>refresh(true),250);return}fetching=true;
-  try{const s=await api("state");latest=s;serverBase=s.serverTime;clockBase=performance.now();if(failed){failed=false;msg("")}const {serverTime,...rest}=s;let key=JSON.stringify(rest);if(key!==signature||force){signature=key;render(s)}tick()}
-  catch(e){if(!failed){failed=true;msg("连接暂时中断，保留当前页面，正在重试。")}}
-  finally{fetching=false}
+function podium() {
+  mark("host");
+  const count = s.members.filter((m) => m.role !== null).length;
+  const operation =
+    s.stage < 3
+      ? btn(
+          (s.drawing ? "关闭抽卡" : "开放本轮抽卡") + arrow,
+          "control-drawing",
+          "action",
+        )
+      : s.stage !== 4
+        ? ""
+        : s.exchange === "distributed"
+          ? "<p>思想已交换，可以开始回应。</p>"
+          : s.exchange === "open"
+            ? btn(
+                "停止投稿并交换" + arrow,
+                "control-distribute",
+                "action",
+                s.thoughtCount < 2 ? "disabled" : "",
+              ) + (s.thoughtCount < 2 ? "<p>至少两人投稿后可交换</p>" : "")
+            : btn("开放匿名投稿" + arrow, "control-open_exchange", "action");
+  const switches = stages
+    .map((n, i) =>
+      btn(
+        n + (s.stage === i ? "　· 当前" : ""),
+        "stage-" + i,
+        "option",
+        s.stage === i ? "disabled" : "",
+      ),
+    )
+    .join("");
+  const names = s.members
+    .map(
+      (m) =>
+        `<p class="pair"><span>${safe(m.name)}</span>${m.role === null ? "待抽取" : roles[m.role][0]}</p>`,
+    )
+    .join("");
+  return `<section class="podium inset"><p>主持台　／　第 ${s.round} 轮</p>
+ <h1>${stages[s.stage]}</h1><div class="dial"><div id="arc"></div><time id="timer"></time></div>
+ <div class="stats"><span><b>${s.members.length}</b> 人入场</span>${s.stage < 3 ? count + " 人已抽取" : s.thoughtCount + " 份投稿"}</div>
+ ${operation}
+ ${s.stage < 6 ? btn("下一幕　" + stages[s.stage + 1] + arrow, "stage-" + (s.stage + 1), "next") : ""}
+ ${s.stage < 3 ? btn("开始新一轮 ↻", "control-new_round") : ""}
+ ${s.stage === 0 && !s.deadline ? btn("开始序幕计时", "stage-0") : ""}
+ ${fold("全部阶段 · 手动切换", switches, "picker")}
+ ${fold("成员与身份分配", names || "<p>等待成员加入</p>", "members")}
+ ${fold("活动数据管理", "<p>清空后，所有成员、身份与投稿将被删除。</p>" + btn("清空活动数据", "control-reset", "option"), "reset")}</section>`;
 }
-showView("live",false);refresh();setInterval(()=>{if(!busy&&!document.hidden)refresh()},1800);setInterval(tick,250);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});window.addEventListener("online",()=>refresh());
+function content(r) {
+  if (r === "menu") return directory();
+  if (r === "demo" && demo) return simulation();
+  if (r === "guide") return programme();
+  if (/^(book|read)/.test(r)) return book(+r.slice(-1), r.startsWith("read"));
+  if (/^(role|tip)/.test(r)) return role(+r.slice(-1), r.startsWith("tip"));
+  if (!s && r !== "form" && !(host && !demo)) return hero();
+  if (!admitted()) return !demo && (r === "form" || host) ? form() : hero();
+  if (host) return podium();
+  if (s.stage < 3) return s.role === null ? deck() : role(s.role, false, true);
+  return s.stage === 4 ? exchange() : interval();
+}
+function motion(el, keys, duration = 360, extra = {}) {
+  if (!el?.animate || reduce.matches) return;
+  return el.animate(keys, {
+    duration,
+    easing: "cubic-bezier(.19,.82,.21,1)",
+    ...extra,
+  });
+}
+function paint(kind = "update") {
+  const paintId = ++paintVersion;
+  const r = route(),
+    index = r === "menu" || r === "demo";
+  const stay = kind === "update" && active === r;
+  const opened = stay
+    ? [...page.querySelectorAll("details[open]")].map((d) => d.id)
+    : [];
+  const focus = document.activeElement?.closest("details")?.id;
+  const prev = active;
+  active = r;
+  const update = () => {
+    if (paintId !== paintVersion) return;
+    $("brand").hidden = r !== "live";
+    $("brand").textContent =
+      admitted() && !host ? "思扬 · 阅读剧场" : "思扬读书会";
+    $("back").hidden = r === "live";
+    $("back").textContent =
+      index || /^(read|tip|form)/.test(r) ? "← 返回" : "← " + local;
+    $("open-nav").hidden = r === "menu";
+    if (demo) $("demo").hidden = r === "demo";
+    page.innerHTML = content(r);
+    document.querySelector('meta[name="theme-color"]').content =
+      getComputedStyle(
+        document.body.dataset.scene === "portrait" ? page : $("folio"),
+      ).backgroundColor;
+    if (!stay) {
+      window.scrollTo(0, 0);
+      if (kind === "page") page.focus({ preventScroll: true });
+    }
+    for (const id of opened) if ($(id)) $(id).open = true;
+    if (focus && stay)
+      $(focus)?.querySelector("summary")?.focus({ preventScroll: true });
+    if ($("thought")) $("thought").value = draft;
+    ticker = null;
+    tick();
+  };
+  if (
+    kind === "page" &&
+    document.startViewTransition &&
+    !reduce.matches &&
+    prev &&
+    r !== "live" &&
+    !index &&
+    !/^(book|role)/.test(r)
+  ) {
+    document.startViewTransition(update);
+    return;
+  }
+  update();
+  if (stay || reduce.matches) return;
+  if (kind === "sent")
+    motion(
+      page.querySelector(".letter"),
+      [
+        { transform: "translate(-50%,80%) rotate(-30deg) scale(.4)" },
+        { transform: "none" },
+      ],
+      480,
+    );
+  const portrait = page.querySelector(".portraitArt");
+  if (portrait && originBox && r === "live") {
+    const end = portrait.getBoundingClientRect(),
+      start = originBox;
+    motion(
+      portrait,
+      [
+        {
+          transform: `translate(${start.x + start.width / 2 - end.x - end.width / 2}px,${start.y + start.height / 2 - end.y - end.height / 2}px) rotate(-12deg) scale(.42)`,
+        },
+        { transform: "rotate(4deg) scale(1.03)", offset: 0.77 },
+        { transform: "rotate(2deg)" },
+      ],
+      480,
+    );
+    motion(
+      page.querySelector(".caption"),
+      [{ transform: "translateY(32px)", opacity: 0 }, {}],
+      360,
+      { delay: 100, fill: "backwards" },
+    );
+  } else if (index) {
+    page
+      .querySelectorAll("button")
+      .forEach((b, i) =>
+        motion(b, [{ transform: "translateX(90px)", opacity: 0 }, {}], 300, {
+          delay: i * 25,
+          fill: "backwards",
+        }),
+      );
+  } else if (r === "live" && s?.received && !host) {
+    motion(
+      page.querySelector(".thought-card"),
+      [
+        { clipPath: "inset(0 0 100% 0)", transform: "translateY(35px)" },
+        { clipPath: "inset(0)", transform: "none" },
+      ],
+      550,
+    );
+  } else if (kind === "stage" || kind === "enter") {
+    motion(
+      page,
+      [{ clipPath: "inset(0 98% 0 0)" }, { clipPath: "inset(0)" }],
+      420,
+    );
+  } else if (kind === "page") {
+    const dir = prev && prev.slice(-1) > r.slice(-1) ? -1 : 1;
+    motion(
+      page.querySelector(".swipe") || page,
+      [{ transform: `translateX(${dir * 65}px)`, opacity: 0.4 }, {}],
+      320,
+    );
+  }
+  if (kind !== "update")
+    page
+      .querySelectorAll(".card-back")
+      .forEach((b, i) =>
+        motion(b, [{ transform: "translate(-50%,40%) rotate(0)" }, {}], 430, {
+          delay: i * 36,
+          fill: "backwards",
+        }),
+      );
+}
+function tick() {
+  if (
+    $("back") &&
+    !$("back").hidden &&
+    admitted() &&
+    /^(book|role|guide)/.test(route())
+  ) {
+    const label = "← " + local + " · " + stages[s.stage].split(" · ")[0];
+    if ($("back").textContent !== label) $("back").textContent = label;
+  }
+  const clock = $("timer");
+  if (!clock || !s) return;
+  let t = s.deadline
+    ? Math.max(
+        0,
+        Math.ceil(
+          s.deadline - s.serverTime - (performance.now() - syncTime) / 1000,
+        ),
+      )
+    : minutes[s.stage] * 60;
+  if (ticker === t) return;
+  ticker = t;
+  clock.textContent =
+    s.stage === 6
+      ? "00:00"
+      : !s.deadline && !host
+        ? "待开始"
+        : String(Math.floor(t / 60)).padStart(2, "0") +
+          ":" +
+          String(t % 60).padStart(2, "0");
+  if ($("arc"))
+    $("arc").innerHTML = prints.arc(
+      Math.min(1, t / (minutes[s.stage] * 60 || 1)),
+    );
+}
+async function api(path, data) {
+  if (demo) return demo.api(path, data);
+  const ctrl = new AbortController(),
+    timer = setTimeout(() => ctrl.abort(), 8500);
+  try {
+    const res = await fetch("/api/" + path, {
+      method: data ? "POST" : "GET",
+      headers: data ? { "Content-Type": "application/json" } : {},
+      body: data ? JSON.stringify(data) : undefined,
+      cache: "no-store",
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      let error = Error((await res.json()).error || "操作未完成");
+      error.status = res.status;
+      throw error;
+    }
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function remember(value) {
+  draft = value;
+  try {
+    if (value) sessionStorage.setItem(draftKey, value);
+    else sessionStorage.removeItem(draftKey);
+  } catch {}
+}
+function accept(next, kind) {
+  const old = s;
+  s = next;
+  syncTime = performance.now();
+  $("signal").textContent = "";
+  const { serverTime, ...rest } = s,
+    key = JSON.stringify(rest);
+  if (key === revisionKey && !kind) {
+    tick();
+    return;
+  }
+  revisionKey = key;
+  const stage = old && s.stage !== old.stage,
+    changed = old && old.round !== s.round;
+  const fresh =
+    "draft:" +
+    location.pathname +
+    ":" +
+    (demo ? "demo" : "live") +
+    ":" +
+    s.generation;
+  if (!host) {
+    if (fresh !== draftKey || !s.joined) {
+      if (draftKey && draftKey !== fresh) remember("");
+      draftKey = fresh;
+      draft = "";
+      edited = false;
+      try {
+        draft = sessionStorage.getItem(draftKey) || "";
+      } catch {}
+      if (draft && draft !== s.ownThought) edited = true;
+    }
+    if (
+      s.received ||
+      !s.joined ||
+      s.exchange === "distributed" ||
+      s.stage === 6
+    ) {
+      remember("");
+      edited = false;
+    }
+    if (s.submitted && s.ownThought === draft) {
+      remember("");
+      edited = false;
+    }
+  }
+  if (
+    active &&
+    !kind &&
+    old &&
+    !admitted() &&
+    !(host ? old.host : old.joined) &&
+    $("join")
+  )
+    return;
+  if (
+    !kind &&
+    old &&
+    s.joined &&
+    s.stage === 4 &&
+    s.exchange === "open" &&
+    $("thought") &&
+    s.ownThought === old.ownThought
+  ) {
+    tick();
+    return;
+  }
+  if (route() !== "live" && route() !== "form" && active && !kind) {
+    if ((stage || changed) && admitted())
+      msg("现场 · " + stages[s.stage] + "　第 " + s.round + " 轮");
+    if (route() !== "guide") {
+      tick();
+      return;
+    }
+  }
+  if (admitted() && route() === "form") history.replaceState(null, "", "#live");
+  if ((stage || changed) && !draft) edited = false;
+  paint(
+    kind ||
+      (stage || changed || old?.received !== s.received ? "stage" : "update"),
+  );
+}
+async function refresh() {
+  if (pendingRead || busy || document.hidden) return;
+  pendingRead = true;
+  const id = version;
+  try {
+    const next = await api("state");
+    if (id === version) accept(next);
+  } catch {
+    if (id === version) $("signal").textContent = "连接中断 · 正在重试";
+  } finally {
+    pendingRead = false;
+  }
+}
+async function run(path, data, kind) {
+  if (busy) return;
+  busy = true;
+  version++;
+  page.setAttribute("aria-busy", "true");
+  const waiting = setTimeout(
+    () => ($("signal").textContent = "正在同步…"),
+    550,
+  );
+  const input = $("thought");
+  if (input) input.readOnly = true;
+  try {
+    await api(path, data);
+    if (path === "thought") {
+      edited = false;
+      remember("");
+    }
+
+    const next = await api("state");
+    accept(next, kind);
+  } catch (e) {
+    msg(e.status || demo ? e.message : "连接未确认，请核对现场后重试");
+    if (e.status === 409 || !e.status)
+      try {
+        accept(await api("state"));
+      } catch {
+        $("signal").textContent = "等待恢复连接";
+      }
+  } finally {
+    clearTimeout(waiting);
+    if ($("signal").textContent === "正在同步…") $("signal").textContent = "";
+    if (input) input.readOnly = false;
+    page.removeAttribute("aria-busy");
+    busy = false;
+    originBox = null;
+    page.querySelector(".chosen")?.classList.remove("chosen");
+  }
+}
+let entering = false;
+async function enter(dx = 0) {
+  if (entering) return;
+  const fold = page.querySelector(".folds");
+  const curtain = motion(
+    fold,
+    [
+      { transform: "translateX(" + dx + "px)" },
+      { transform: "translateX(320px)" },
+    ],
+    255,
+    { fill: "forwards" },
+  );
+  if (curtain) {
+    entering = true;
+    await curtain.finished.catch(() => {});
+    entering = false;
+    if (!fold.isConnected) return;
+  }
+  if (!s) {
+    curtain?.cancel();
+    refresh();
+    msg("正在连接现场");
+    return;
+  }
+  if (!demo) {
+    go("form");
+    return;
+  }
+  run(host ? "login" : "join", {}, "enter");
+}
+function draw(card) {
+  if (busy || !s.drawing || s.role !== null) return;
+  card = card || page.querySelectorAll(".card-back")[2];
+  originBox = card.getBoundingClientRect();
+  card.classList.add("chosen");
+  run("draw", { round: s.round, generation: s.generation }, "draw");
+}
+function control(key) {
+  const [type, action] = key.split("-");
+  const p = {
+    action: type === "stage" ? "stage" : action,
+    revision: s.revision,
+  };
+  if (type === "stage") {
+    p.stage = +action;
+    if (!confirm("开启「" + stages[p.stage] + "」并开始计时？")) return;
+  }
+  if (action === "new_round" && !confirm("开启新一轮并重新抽取身份？")) return;
+  if (action === "distribute" && !confirm("停止投稿并分配所有思想？")) return;
+  if (action === "reset") {
+    if (prompt("输入 RESET 确认清空全部活动数据") !== "RESET") return;
+    p.confirm = "RESET";
+  }
+  run("control", p, type === "stage" ? "stage" : undefined);
+}
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (busy) return;
+  if (e.target.id === "write") {
+    const body = $("thought").value.trim();
+    if (!body) return;
+    motion(
+      e.target,
+      [
+        { transform: "none" },
+        { transform: "translateY(-40px) scale(.86)", opacity: 0 },
+      ],
+      210,
+    );
+    run("thought", { body }, "sent");
+    return;
+  }
+  if (e.target.id === "join") {
+    if (!host && !$("name").value.trim()) {
+      msg("请填写昵称");
+      return;
+    }
+    run(
+      host ? "login" : "join",
+      host
+        ? { password: $("password").value }
+        : { name: $("name").value.trim(), code: $("code").value.trim() },
+      "enter",
+    );
+  }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "thought") return;
+  remember(e.target.value);
+  $("count").textContent = draft.length + " / 600";
+  $("write").querySelector("button").disabled = !draft.trim();
+});
+let ignoreClick = 0,
+  lastAction = 0;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (entering || busy || (performance.now() < ignoreClick && e.detail)) {
+    e.preventDefault();
+    return;
+  }
+  if (b.id === "back") {
+    if (/^(read|tip|menu|demo|form)/.test(route())) back();
+    else go("live", true);
+    return;
+  }
+  const to = b.dataset.to;
+  if (!to) return;
+  if (to === "enter") return enter();
+  if (to === "back") return back();
+  if (to === "draw") return draw(b.closest(".card-back"));
+  if (to === "edit") {
+    edited = true;
+    draft = draft || s.ownThought || "";
+    paint("edit");
+    $("thought").focus();
+    return;
+  }
+  if (to.startsWith("scene-") && demo) {
+    version++;
+    demo.scene(to.slice(6));
+    history.replaceState(null, "", "#live");
+    demo.api("state").then((v) => accept(v, "stage"));
+    return;
+  }
+  if (to.startsWith("stage-") || to.startsWith("control-")) {
+    if (performance.now() - lastAction < 500 && to === "control-drawing")
+      return;
+    lastAction = performance.now();
+    return control(to);
+  }
+  go(to, route() === "menu" || route() === "demo");
+});
+let paintVersion = 0;
+let gesture;
+page.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || busy || e.button !== 0) return;
+  const area = e.target.closest(".poster,.swipe,.fan");
+  if (!area || e.target.closest("details")) return;
+  const card = e.target.closest(".card-back");
+  gesture = {
+    area,
+    card,
+    x: e.clientX,
+    y: e.clientY,
+    id: e.pointerId,
+    dx: 0,
+    dy: 0,
+  };
+});
+page.addEventListener("pointermove", (e) => {
+  const g = gesture;
+  if (!g || g.id !== e.pointerId || !g.area.isConnected) return;
+  g.dx = e.clientX - g.x;
+  g.dy = e.clientY - g.y;
+  if (Math.abs(g.dx) + Math.abs(g.dy) < 7) return;
+  if (!g.started) {
+    if (!g.card && Math.abs(g.dy) > Math.abs(g.dx)) {
+      gesture = null;
+      return;
+    }
+    g.area.setPointerCapture(e.pointerId);
+    g.started = true;
+  }
+  if (reduce.matches) return;
+  if (g.card) {
+    g.card.style.setProperty("--rise", Math.max(-82, Math.min(0, g.dy)) + "px");
+    g.card.style.zIndex = 6;
+  } else if (g.area.id === "poster")
+    g.area.style.setProperty("--pull", Math.max(0, g.dx) + "px");
+  else g.area.style.transform = `translateX(${g.dx * 0.56}px)`;
+});
+function finish(e) {
+  const g = gesture;
+  if (!g || g.id !== e.pointerId) return;
+  gesture = null;
+  if (!g.started) return;
+  const pulled = g.area.querySelector(".folds") || g.area;
+  const start = getComputedStyle(pulled).transform;
+  g.area.style.removeProperty("--pull");
+  g.area.style.transform = "";
+  if (g.card) {
+    g.card.style.removeProperty("--rise");
+    g.card.style.zIndex = "";
+  }
+  if (e.type === "pointerup" && !busy && g.area.isConnected) {
+    ignoreClick = performance.now() + 250;
+    if (g.card && g.dy < -36) return draw(g.card);
+    if (g.area.id === "poster" && g.dx > 46) return enter(g.dx);
+    if (g.area.dataset.set && Math.abs(g.dx) > 42) {
+      const { set, at } = g.area.dataset,
+        n = set === "book" ? 2 : 5;
+      return go(set + ((+at + (g.dx < 0 ? 1 : -1) + n) % n));
+    }
+  }
+  if (!g.card)
+    motion(pulled, [{ transform: start }, { transform: "none" }], 270, {
+      easing: "cubic-bezier(.2,1.28,.4,1)",
+    });
+}
+page.addEventListener("pointerup", finish);
+page.addEventListener("pointercancel", finish);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && route() !== "live") back();
+});
+refresh();
+setInterval(refresh, 1800);
+setInterval(tick, 300);
+document.addEventListener("visibilitychange", refresh);
+window.addEventListener("online", refresh);
+window.addEventListener("pageshow", refresh);
+setTimeout(() => {
+  if (!active) paint();
+}, 600);

@@ -1,6 +1,6 @@
 import os, secrets, sqlite3, time, random, hmac
 from contextlib import contextmanager
-from flask import Flask, request, jsonify, session, render_template, send_from_directory, abort
+from flask import Flask, request, jsonify, session, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app=Flask(__name__)
@@ -28,7 +28,11 @@ def db(write=False):
 def init():
     with db(True) as c:
         c.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, stage INTEGER, round INTEGER, drawing INTEGER, exchange TEXT, deadline INTEGER)")
-        c.execute("INSERT OR IGNORE INTO state VALUES (1,0,1,0,'closed',0)")
+        c.execute("INSERT OR IGNORE INTO state(id,stage,round,drawing,exchange,deadline) VALUES (1,0,1,0,'closed',0)")
+        columns = {r[1] for r in c.execute("PRAGMA table_info(state)")}
+        for column in ("revision", "generation"):
+            if column not in columns:
+                c.execute(f"ALTER TABLE state ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
         c.execute("CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS draws (round INTEGER, member TEXT, role INTEGER, PRIMARY KEY(round,member))")
         c.execute("CREATE TABLE IF NOT EXISTS thoughts (member TEXT PRIMARY KEY, body TEXT)")
@@ -55,12 +59,6 @@ def same_origin():
 def reader(): return render_template("index.html",host=False)
 @app.get("/host")
 def host(): return render_template("index.html",host=True)
-@app.get("/art/<name>")
-def artwork(name):
-    if name not in {"curtain","curtain-mobile","back","godot","red-black","role-1","role-2","role-3","role-4","role-5"}: abort(404)
-    folder=os.path.join(app.static_folder,"art")
-    ext="webp" if os.path.isfile(os.path.join(folder,name+".webp")) else "svg"
-    return send_from_directory(folder,name+"."+ext,max_age=3600)
 @app.get("/health")
 def health(): return jsonify(ok=True)
 @app.post("/api/join")
@@ -84,12 +82,13 @@ def login():
 @app.get("/api/state")
 def view():
     with db() as c:
+        c.execute("BEGIN")
         s=state(c); mid=session.get("member")
         member=c.execute("SELECT name FROM members WHERE id=?",(mid,)).fetchone()
         role=c.execute("SELECT role FROM draws WHERE round=? AND member=?",(s["round"],mid)).fetchone()
         own=c.execute("SELECT body FROM thoughts WHERE member=?",(mid,)).fetchone()
         assigned=c.execute("SELECT t.body FROM assignments a JOIN thoughts t ON a.source=t.member WHERE a.member=?",(mid,)).fetchone()
-        result=dict(stage=s["stage"],round=s["round"],drawing=bool(s["drawing"]),exchange=s["exchange"],deadline=s["deadline"],serverTime=int(time.time()),joined=bool(member),name=member["name"] if member else None,role=role["role"] if role else None,submitted=bool(own),ownThought=own["body"] if own and member else None,received=assigned["body"] if assigned and member else None,host=bool(session.get("host")))
+        result=dict(revision=s["revision"],generation=s["generation"],stage=s["stage"],round=s["round"],drawing=bool(s["drawing"]),exchange=s["exchange"],deadline=s["deadline"],serverTime=int(time.time()),joined=bool(member),name=member["name"] if member else None,role=role["role"] if role else None,submitted=bool(own),ownThought=own["body"] if own and member else None,received=assigned["body"] if assigned and member else None,host=bool(session.get("host")))
         if session.get("host"):
             result.update(members=[dict(x) for x in c.execute("SELECT m.name,d.role FROM members m LEFT JOIN draws d ON d.member=m.id AND d.round=?",(s["round"],))],thoughtCount=c.execute("SELECT count(*) FROM thoughts").fetchone()[0])
         return jsonify(result)
@@ -98,6 +97,9 @@ def draw():
     with db(True) as c:
         s=state(c); mid=session.get("member")
         if not c.execute("SELECT 1 FROM members WHERE id=?",(mid,)).fetchone(): return error("请先加入",403)
+        p=payload()
+        if p.get("round",s["round"]) != s["round"] or p.get("generation",s["generation"]) != s["generation"]:
+            return error("轮次已改变，请重新抽取",409)
         old=c.execute("SELECT role FROM draws WHERE round=? AND member=?",(s["round"],mid)).fetchone()
         if old: return jsonify(role=old["role"])
         if not s["drawing"] or s["stage"] not in (0,1,2): return error("本轮尚未开放抽取",409)
@@ -125,10 +127,12 @@ def control():
     p=payload(); action=p.get("action")
     with db(True) as c:
         s=state(c)
+        if p.get("revision",s["revision"]) != s["revision"]:
+            return error("另一位主持人已操作，已刷新现场，请核对后再试",409)
         if action=="stage":
             n=p.get("stage")
             if type(n)!=int or not 0<=n<len(STAGES): return error("无效阶段")
-            c.execute("UPDATE state SET stage=?,drawing=0,deadline=?,exchange=CASE WHEN ?=4 THEN exchange ELSE 'closed' END WHERE id=1",(n,int(time.time())+STAGES[n][1]*60,n))
+            c.execute("UPDATE state SET stage=?,drawing=0,deadline=?,exchange=CASE WHEN ?=4 OR exchange='distributed' THEN exchange ELSE 'closed' END WHERE id=1",(n,int(time.time())+STAGES[n][1]*60,n))
         elif action=="drawing":
             if s["stage"] not in (0,1,2): return error("本阶段不支持抽卡",409)
             c.execute("UPDATE state SET drawing=? WHERE id=1",(int(not s["drawing"]),))
@@ -148,6 +152,8 @@ def control():
         elif action=="reset":
             if p.get("confirm")!="RESET": return error("需要明确确认")
             for table in ("assignments","thoughts","draws","members"): c.execute("DELETE FROM "+table)
-            c.execute("UPDATE state SET stage=0,round=1,drawing=0,exchange='closed',deadline=0 WHERE id=1")
+            c.execute("UPDATE state SET generation=generation+1,stage=0,round=1,drawing=0,exchange='closed',deadline=0 WHERE id=1")
         else: return error("未知操作")
+        c.execute("UPDATE state SET revision=revision+1 WHERE id=1")
     return jsonify(ok=True)
+

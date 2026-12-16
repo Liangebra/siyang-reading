@@ -14,7 +14,7 @@ const books=[
 const stages=["序幕","第一幕 · 等待戈多","第二幕 · 红与黑","幕间","帷幕之间","余韵","落幕"];
 const times=["14:00—14:08","14:08—14:33","14:33—14:58","14:58—15:03","15:03—15:25","15:25—15:30"];
 const prompts=["等待是否也是一种行动？","我们是在选择自己的生活，还是在扮演别人期待的角色？","人能否在无法掌控的处境中决定自身生活的意义？"];
-let latest=null, signature="", busy=false, fetching=false, activeView="live", selectedRole=0, draft="", clockBase=0, serverBase=0, lastStage=null, failed=false;
+let latest=null, signature="", busy=false, fetching=false, activeView="live", selectedRole=0, draft="", clockBase=0, serverBase=0, lastStage=null, failed=false, lastRevealed=null, draftInitialized=false;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function art(name,alt){let i=el("img");i.src="/art/"+name;i.alt=alt;i.width=420;i.height=600;i.decoding="async";return i}
 function button(label,fn,cls="primary",disabled=false){const b=el("button",label,cls);b.type="button";b.disabled=disabled;b.addEventListener("click",fn);return b}
@@ -27,7 +27,7 @@ async function api(path,data){
 function setBusy(v){busy=v;document.body.classList.toggle("pending",v);$("join").querySelector("button").disabled=v}
 async function run(path,data){
   if(busy)return;setBusy(true);
-  try{await api(path,data);if(path==="thought")draft="";msg("");signature="";await refresh(true)}
+  try{await api(path,data);if(path==="thought")draftInitialized=true;msg("");signature="";await refresh(true)}
   catch(e){msg(e.name==="AbortError"?"连接超时，请重试。":e.message)}
   finally{setBusy(false)}
 }
@@ -76,7 +76,7 @@ function renderReader(p,s){
   if(s.stage<=2){
     if(s.stage===1||s.stage===2){let b=books[s.stage-1];p.append(button("查看本幕书目 · "+b.title+" ↗",()=>openBook(s.stage-1),"secondary wide"))}
     if(s.role!==null){
-      let r=roles[s.role],d=el("div",null,"card-reveal"),img=art("role-"+(s.role+1),r[0]);img.addEventListener("click",()=>openRole(s.role));d.append(img,heading(r[0],r[1]),el("p",r[2]));p.append(d,button("展开我的身份与交流提示 →",()=>openRole(s.role),"secondary wide"));
+      let r=roles[s.role],key=s.round+":"+s.role,d=el("div",null,"card-reveal"+(lastRevealed!==key?" fresh":"")),img=art("role-"+(s.role+1),r[0]);lastRevealed=key;img.addEventListener("click",()=>openRole(s.role));d.append(img,heading(r[0],r[1]),el("p",r[2]));p.append(d,button("展开我的身份与交流提示 →",()=>openRole(s.role),"secondary wide"));
     }else if(s.drawing){
       p.append(heading("揭开一张帷幕","从五张背面卡牌中选择一张，获得本轮阅读身份。"));
       let deck=el("div",null,"deck");
@@ -86,8 +86,8 @@ function renderReader(p,s){
   }else if(s.stage===4){
     if(s.exchange==="open"){
       p.append(heading("留下一段文字",s.submitted?"已提交。你也可以修改自己的文字，直到交换开始。":"一个观点、一个疑问、一种联想，都可以进入对话。"));
-      let t=el("textarea");t.maxLength=600;t.placeholder="在帷幕之间，写下你的想法……";t.id="thought";t.value=draft;t.setAttribute("aria-label","匿名思想");let count=el("p",draft.length+" / 600","muted");t.oninput=()=>{draft=t.value;count.textContent=draft.length+" / 600";send.disabled=!draft.trim()};let send=button(s.submitted?"更新匿名思想":"提交匿名思想 →",()=>run("thought",{body:t.value}),"primary wide",!draft.trim());p.append(t,count,send);
-    }else if(s.received){let card=el("article",null,"thought-card");card.append(el("span","BETWEEN THE CURTAINS / 思想交换","eyebrow"),el("p",s.received),el("span","一位读者留下的文字","eyebrow"));p.append(heading("一张来自他人的思想卡","读一读这段文字，再给出你的理解。"),card);p.append(action(p,"让文字成为对话","你可以认同、追问、补充，也可以从另一侧观看。"))}
+      if(!draftInitialized){draft=s.ownThought||"";draftInitialized=true}let t=el("textarea");t.maxLength=600;t.placeholder="在帷幕之间，写下你的想法……";t.id="thought";t.value=draft;t.setAttribute("aria-label","匿名思想");let count=el("p",draft.length+" / 600","muted");t.oninput=()=>{draft=t.value;count.textContent=draft.length+" / 600";send.disabled=!draft.trim()};let send=button(s.submitted?"更新匿名思想":"提交匿名思想 →",()=>run("thought",{body:t.value}),"primary wide",!draft.trim());p.append(t,count,send);
+    }else if(s.received){let card=el("article",null,"thought-card");card.append(el("span","BETWEEN THE CURTAINS / 思想交换","eyebrow"),el("p",s.received),el("span","一位读者留下的文字","eyebrow"));p.append(heading("一张来自他人的思想卡","读一读这段文字，再给出你的理解。"),card);action(p,"让文字成为对话","你可以认同、追问、补充，也可以从另一侧观看。")}
     else action(p,s.exchange==="distributed"?"思想交换已完成":"等待思想交换",s.exchange==="distributed"?"你仍然可以参与圆桌讨论。":"主持人开启后，即可匿名留下你的想法。");
     let list=el("div");prompts.forEach(q=>list.append(el("p",q,"note")));p.append(details("圆桌讨论 · 三个思想线索",list));
   }else if(s.stage===3){action(p,"幕间","休息一下，整理刚刚的想法。下一幕由主持人开启。")}
@@ -95,7 +95,7 @@ function renderReader(p,s){
   else action(p,"帷幕终会落下","阅读并未结束。");
 }
 function render(s){
-  const allowed=isHost?s.host:s.joined;$("login").hidden=allowed;$("live").hidden=!allowed;
+  const allowed=isHost?s.host:s.joined;if(!allowed){draft="";draftInitialized=false;lastRevealed=null}$("login").hidden=allowed;$("live").hidden=!allowed;
   $("hero").classList.toggle("compact",activeView!=="live"||allowed);
   if(!allowed)return;
   $("act-label").textContent="ACT "+String(s.stage+1).padStart(2,"0")+" / 当前一幕";

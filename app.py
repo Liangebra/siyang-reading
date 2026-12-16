@@ -57,7 +57,7 @@ def reader(): return render_template("index.html",host=False)
 def host(): return render_template("index.html",host=True)
 @app.get("/art/<name>")
 def artwork(name):
-    if name not in {"curtain","back","godot","red-black","role-1","role-2","role-3","role-4","role-5"}: abort(404)
+    if name not in {"curtain","curtain-mobile","back","godot","red-black","role-1","role-2","role-3","role-4","role-5"}: abort(404)
     folder=os.path.join(app.static_folder,"art")
     ext="webp" if os.path.isfile(os.path.join(folder,name+".webp")) else "svg"
     return send_from_directory(folder,name+"."+ext,max_age=3600)
@@ -66,7 +66,7 @@ def health(): return jsonify(ok=True)
 @app.post("/api/join")
 def join():
     p=payload()
-    if not hmac.compare_digest(str(p.get("code","")),ROOM): return error("房间码不正确",403)
+    if not hmac.compare_digest(str(p.get("code","")).encode(),ROOM.encode()): return error("房间码不正确",403)
     name=str(p.get("name","")).strip()
     if not 1<=len(name)<=20: return error("请输入1至20字昵称")
     mid=session.get("member") or secrets.token_urlsafe(20)
@@ -78,7 +78,7 @@ def join():
     return jsonify(ok=True)
 @app.post("/api/login")
 def login():
-    if not hmac.compare_digest(str(payload().get("password","")),HOST): return error("主持人密码错误",403)
+    if not hmac.compare_digest(str(payload().get("password","")).encode(),HOST.encode()): return error("主持人密码错误",403)
     session["host"]=True
     return jsonify(ok=True)
 @app.get("/api/state")
@@ -89,7 +89,7 @@ def view():
         role=c.execute("SELECT role FROM draws WHERE round=? AND member=?",(s["round"],mid)).fetchone()
         own=c.execute("SELECT body FROM thoughts WHERE member=?",(mid,)).fetchone()
         assigned=c.execute("SELECT t.body FROM assignments a JOIN thoughts t ON a.source=t.member WHERE a.member=?",(mid,)).fetchone()
-        result=dict(stage=s["stage"],round=s["round"],drawing=bool(s["drawing"]),exchange=s["exchange"],deadline=s["deadline"],serverTime=int(time.time()),joined=bool(member),name=member["name"] if member else None,role=role["role"] if role else None,submitted=bool(own),received=assigned["body"] if assigned and member else None,host=bool(session.get("host")))
+        result=dict(stage=s["stage"],round=s["round"],drawing=bool(s["drawing"]),exchange=s["exchange"],deadline=s["deadline"],serverTime=int(time.time()),joined=bool(member),name=member["name"] if member else None,role=role["role"] if role else None,submitted=bool(own),ownThought=own["body"] if own and member else None,received=assigned["body"] if assigned and member else None,host=bool(session.get("host")))
         if session.get("host"):
             result.update(members=[dict(x) for x in c.execute("SELECT m.name,d.role FROM members m LEFT JOIN draws d ON d.member=m.id AND d.round=?",(s["round"],))],thoughtCount=c.execute("SELECT count(*) FROM thoughts").fetchone()[0])
         return jsonify(result)

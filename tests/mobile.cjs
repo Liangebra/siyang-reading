@@ -156,6 +156,18 @@ async function gallery(w, h) {
   await p.goto(preview + "/host.html");
   await ready(p, ".podium");
   await shot("20-host");
+  // The first tap after loading a cached host page must never be debounced.
+  await p.evaluate(() => {
+    const tap = () => document.querySelector('[data-to="control-drawing"]').click();
+    const original = performance.now;
+    try {
+      performance.now = () => 120;
+      tap();
+    } finally {
+      performance.now = original;
+    }
+  });
+  await ready(p, "text=关闭抽卡");
   await scene(p, "write");
   await shot("21-host-exchange");
   await p.tap("#picker summary");

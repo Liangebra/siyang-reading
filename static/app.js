@@ -786,7 +786,7 @@ document.addEventListener("input", (e) => {
   $("write").querySelector("button").disabled = !draft.trim();
 });
 let ignoreClick = 0,
-  lastAction = 0;
+  lastDrawingToggle = -Infinity;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
@@ -819,9 +819,11 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (to.startsWith("stage-") || to.startsWith("control-")) {
-    if (performance.now() - lastAction < 500 && to === "control-drawing")
-      return;
-    lastAction = performance.now();
+    if (to === "control-drawing") {
+      const now = performance.now();
+      if (now - lastDrawingToggle < 500) return;
+      lastDrawingToggle = now;
+    }
     return control(to);
   }
   go(to, route() === "menu" || route() === "demo");

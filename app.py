@@ -1,6 +1,6 @@
 import os, secrets, sqlite3, time, random, hmac
 from contextlib import contextmanager
-from flask import Flask, request, jsonify, session, render_template
+from flask import Flask, request, jsonify, session, render_template, send_from_directory, abort
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app=Flask(__name__)
@@ -55,6 +55,12 @@ def same_origin():
 def reader(): return render_template("index.html",host=False)
 @app.get("/host")
 def host(): return render_template("index.html",host=True)
+@app.get("/art/<name>")
+def artwork(name):
+    if name not in {"curtain","back","godot","red-black","role-1","role-2","role-3","role-4","role-5"}: abort(404)
+    folder=os.path.join(app.static_folder,"art")
+    ext="webp" if os.path.isfile(os.path.join(folder,name+".webp")) else "svg"
+    return send_from_directory(folder,name+"."+ext,max_age=3600)
 @app.get("/health")
 def health(): return jsonify(ok=True)
 @app.post("/api/join")

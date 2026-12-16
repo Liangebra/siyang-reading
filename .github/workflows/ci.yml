@@ -11,6 +11,21 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: node --check static/app.js
+      - run: bash -n scripts/deploy-live.sh
+      - name: Verify HTTPS proxy session behavior
+        run: |
+          export SESSION_SECRET=$(openssl rand -hex 32)
+          export HOST_PASSWORD=$(openssl rand -hex 16)
+          export ROOM_CODE=$(openssl rand -hex 5)
+          export HTTPS_ONLY=1
+          export DB_PATH=$(mktemp -d)/event.sqlite3
+          waitress-serve --listen=127.0.0.1:8080 --trusted-proxy=127.0.0.1 --trusted-proxy-headers=x-forwarded-proto app:app &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -fsS -D headers -o response -H 'Host: 203.0.113.10' -H 'X-Forwarded-Proto: https' -H 'Origin: https://203.0.113.10' -H 'Content-Type: application/json' --data "$(python -c 'import json,os; print(json.dumps({"password":os.environ["HOST_PASSWORD"]}))')" http://127.0.0.1:8080/api/login
+          grep -iq '^set-cookie:.*Secure' headers
+          python -c 'import json; assert json.load(open("response"))["ok"]'
   mobile:
     runs-on: ubuntu-latest
     timeout-minutes: 8

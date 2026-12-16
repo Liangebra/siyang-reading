@@ -1,0 +1,21 @@
+const $=id=>document.getElementById(id), isHost=document.body.dataset.host==="yes";
+const roles=[["提问者","以问题打开帷幕","找出一个值得继续追问的问题。","#cc402a","#214ca3"],["质疑者","从另一侧观看","提出反例、补充条件或另一种解释。","#24449a","#edc34d"],["联想者","让作品走出舞台","联系其他作品、学科或生活经验。","#20765a","#ef9872"],["阐释者","重新理解所见","用自己的语言重新解释分享中的一个观点。","#9670aa","#ed842e"],["记录者","为对话留下痕迹","归纳本轮值得保留的观点、分歧和问题。","#aa526d","#233b7e"]];
+const stages=["序幕","第一幕 · 等待戈多","第二幕 · 红与黑","幕间","帷幕之间","余韵","落幕"],times=["14:00—14:08","14:08—14:33","14:33—14:58","14:58—15:03","15:03—15:25","15:25—15:30"];
+let latest,signature="",busy=false;
+function el(tag,text,cls){let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+async function api(path,data){const r=await fetch("/api/"+path,{method:data===undefined?"GET":"POST",headers:data===undefined?{}:{"Content-Type":"application/json"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store"});let x=await r.json();if(!r.ok)throw Error(x.error||"请求失败");return x}
+function message(s){$("notice").textContent=s}
+async function run(path,data){if(busy)return;busy=true;try{await api(path,data);message("");signature="";await refresh()}catch(e){message(e.message)}finally{busy=false}}
+$("join").onsubmit=e=>{e.preventDefault();run(isHost?"login":"join",isHost?{password:$("password").value}:{name:$("name").value,code:$("code").value})};
+times.forEach((t,i)=>{let row=el("div",null,"agenda-row");row.append(el("span",t),el("strong",stages[i]));$("agenda").append(row)});
+function btn(label,fn,alt=false,disabled=false){let b=el("button",label,alt?"alt":"");b.type="button";b.disabled=disabled;b.onclick=fn;return b}
+function control(action,extra={}){run("control",{action,...extra})}
+function render(s){const allowed=isHost?s.host:s.joined;$("login").hidden=allowed;$("live").hidden=!allowed;if(!allowed)return;$("stage").textContent=stages[s.stage];let p=$("panel");p.replaceChildren();
+if(isHost){p.append(el("p","已加入 "+s.members.length+" 人 · 第 "+s.round+" 轮 · 投稿 "+s.thoughtCount+" 条"));let row=el("div",null,"row");stages.forEach((name,i)=>row.append(btn(name,()=>control("stage",{stage:i}),i!==s.stage)));p.append(row);if(s.stage<=2){p.append(btn(s.drawing?"关闭抽卡":"开放抽卡",()=>control("drawing")));p.append(btn("重新洗牌并开启新轮",()=>{if(confirm("开启新一轮身份抽取？"))control("new_round")},true));}if(s.stage===4){p.append(btn("开放匿名投稿",()=>control("open_exchange"),false,s.exchange!=="closed"),btn("停止投稿并交换",()=>control("distribute"),true,s.exchange!=="open"||s.thoughtCount<2));}p.append(el("h3","参与成员"));s.members.forEach(m=>p.append(el("div",m.name+" · "+(m.role===null?"尚未抽取":roles[m.role][0]),"member")));p.append(btn("清空活动数据",()=>{if(prompt("清空全部成员与投稿，输入 RESET 确认") === "RESET")control("reset",{confirm:"RESET"})},true));return}
+p.append(el("p","欢迎，"+s.name+" · 第 "+s.round+" 轮"));
+if(s.stage<=2){if(s.role!==null){let r=roles[s.role],c=el("div",null,"card revealed");c.style.setProperty("--c",r[3]);c.style.setProperty("--a",r[4]);c.append(el("small",["I","II","III","IV","V"][s.role]),el("strong",r[0]),el("small",r[1]));p.append(c,el("p",r[2],"note"))}else if(s.drawing){p.append(el("p","选择一张卡，揭晓本轮阅读身份。"));let deck=el("div",null,"deck");for(let i=0;i<5;i++){let b=btn("帷幕 "+(i+1),()=>run("draw",{}));b.className="card";deck.append(b)}p.append(deck)}else p.append(el("p","等待主持人开放抽取。"))}
+else if(s.stage===4){if(s.exchange==="open"){p.append(el("p",s.submitted?"已提交，可重新填写以替换。":"留下一个观点、问题或联想。"));let t=el("textarea");t.maxLength=600;t.placeholder="在帷幕之间，写下你的想法……";t.id="thought";p.append(t,btn("匿名提交",()=>run("thought",{body:t.value})));}else if(s.received){p.append(el("h3","你收到的思想"),el("p",s.received,"note"),el("p","试着理解、回应或延伸这段文字。"))}else p.append(el("p",s.exchange==="distributed"?"交换已完成。未投稿的成员可参与现场讨论。":"等待主持人开放思想交换。"))}
+else p.append(el("p",s.stage===6?"帷幕终会落下，阅读并未结束。":"请跟随现场交流。"));
+}
+async function refresh(){try{let s=await api("state");latest=s;let {serverTime,...rest}=s;let key=JSON.stringify(rest);if(key!==signature){signature=key;render(s)}let left=Math.max(0,s.deadline-s.serverTime);$("timer").textContent=s.deadline?("剩余 "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")):"";}catch(e){message("连接暂时中断，正在重试。")}}
+refresh();setInterval(()=>{if(!busy)refresh()},1800);

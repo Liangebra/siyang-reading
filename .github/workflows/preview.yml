@@ -1,0 +1,24 @@
+name: Offline interactive preview
+on:
+  push:
+    paths:
+      - 'scripts/build_preview.py'
+      - 'scripts/preview_mock.js'
+      - 'templates/**'
+      - 'static/**'
+      - '.github/workflows/preview.yml'
+  workflow_dispatch:
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python scripts/build_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interactive-preview
+          path: preview-dist/

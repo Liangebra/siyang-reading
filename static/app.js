@@ -34,12 +34,17 @@ async function run(path,data){
 function control(action,extra={}){run("control",{action,...extra})}
 $("join").addEventListener("submit",e=>{e.preventDefault();run(isHost?"login":"join",isHost?{password:$("password").value}:{name:$("name").value,code:$("code").value})});
 function showView(view,scroll=true){
-  activeView=view;document.body.dataset.view=view;document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+view);
+  activeView=view;document.body.dataset.view=view;$("return-live").hidden=view==="live";document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+view);
   document.querySelectorAll("[data-view]").forEach(b=>{if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   $("hero").classList.toggle("compact",view!=="live"||Boolean(latest&&(isHost?latest.host:latest.joined)));
   if(scroll)window.scrollTo({top:0,behavior:"auto"});
 }
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+const navDialog=$("navigation-dialog");
+function openNav(){if(typeof navDialog.showModal==="function"){if(!navDialog.open)navDialog.showModal()}else navDialog.setAttribute("open","");document.body.classList.add("modal-open")}
+function closeNav(){if(typeof navDialog.close==="function"&&navDialog.open)navDialog.close();else navDialog.removeAttribute("open");document.body.classList.remove("modal-open")}
+$("open-nav").addEventListener("click",openNav);$("close-nav").addEventListener("click",closeNav);navDialog.addEventListener("close",()=>document.body.classList.remove("modal-open"));navDialog.addEventListener("click",e=>{if(e.target===navDialog)closeNav()});
+$("return-live").addEventListener("click",()=>showView("live"));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{closeNav();showView(b.dataset.view)}));
 function openDialog(content){const d=$("art-dialog");$("dialog-content").replaceChildren(content);if(typeof d.showModal==="function"){if(!d.open)d.showModal()}else d.setAttribute("open","");document.body.classList.add("modal-open")}
 function closeDialog(){const d=$("art-dialog");if(typeof d.close==="function"&&d.open)d.close();else d.removeAttribute("open");document.body.classList.remove("modal-open")}
 $("close-dialog").addEventListener("click",closeDialog);$("art-dialog").addEventListener("close",()=>document.body.classList.remove("modal-open"));
@@ -95,7 +100,7 @@ function renderReader(p,s){
   else action(p,"帷幕终会落下","阅读并未结束。");
 }
 function render(s){
-  const allowed=isHost?s.host:s.joined;document.body.dataset.stage=String(s.stage);document.body.classList.toggle("admitted",allowed);if(!allowed){draft="";draftInitialized=false;lastRevealed=null}$("login").hidden=allowed;$("live").hidden=!allowed;
+  const allowed=isHost?s.host:s.joined;document.body.dataset.stage=String(s.stage);document.body.dataset.exchange=s.exchange;document.body.dataset.role=s.role===null?"none":String(s.role);document.body.dataset.drawing=String(s.drawing);document.body.classList.toggle("admitted",allowed);if(!allowed){draft="";draftInitialized=false;lastRevealed=null}$("login").hidden=allowed;$("live").hidden=!allowed;
   $("hero").classList.toggle("compact",activeView!=="live"||allowed);
   if(!allowed)return;
   $("act-label").textContent="ACT "+String(s.stage+1).padStart(2,"0")+" / 当前一幕";

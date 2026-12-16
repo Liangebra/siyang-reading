@@ -10,3 +10,6 @@
 - 不依赖第三方 CDN。中文衬线使用设备字体回退，实际字形须实机复核。
 
 参考：MoMA, Malevich, Suprematist Composition: White on White (1918), https://www.moma.org/collection/works/80385 ; Guggenheim, El Lissitzky, Proun (Study for Proun S.K.), https://www.guggenheim.org/artwork/2512 ; MoMA, The New Typography, https://www.moma.org/calendar/exhibitions/1013 .
+
+## 第四版：自由的视觉序列
+取消持久四栏导航和入场后的重复标题，使用右下角目录与一键返回现场。书目米灰、身份深蓝、议程暖白、思想交换浅灰绿、主持台灰白。各页独立构图，以 typography、留白、实际艺术素材为主；活动状态与返回接口始终可用。保持真实文本、语义按钮、键盘焦点、减弱动画和窄屏验收。不使用整张生成图作为 UI。
